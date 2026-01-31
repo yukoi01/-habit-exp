@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Habit RPG: Battle Command HQ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #fff;
+            color: #000;
+            min-height: 100vh;
+            transition: 0.3s;
+        }
+
+        .card {
+            background: #f5f5f5;
+            border-radius: 1rem;
+            padding: 1rem;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        .btn {
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.5rem;
+            font-weight: bold;
+            background: #000;
+            color: #fff;
+            cursor: pointer;
+            font-size: 0.8rem;
+            transition: 0.2s;
+        }
+
+        .btn:hover {
+            opacity: 0.8;
+        }
+
+        .btn.completed {
+            background: #4caf50;
+        }
+
+        .bar {
+            height: 8px;
+            border-radius: 999px;
+            background: #000;
+            transition: width 0.5s;
+        }
+
+        .avatar {
+            width: 0;
+            height: 0;
+            border-left: 40px solid transparent;
+            border-right: 40px solid transparent;
+            border-bottom: 80px solid #000;
+            margin: auto;
+        }
+
+        .chat-container {
+            display: flex;
+            flex-direction: column;
+            max-height: 200px;
+            overflow-y: auto;
+            gap: 0.5rem;
+        }
+
+        .chat-message {
+            background: #e0e0e0;
+            padding: 0.5rem 1rem;
+            border-radius: 1rem;
+            max-width: 80%;
+            transition: 0.2s;
+        }
+
+        .chat-message.hero {
+            background: #000;
+            color: #fff;
+            align-self: flex-end;
+        }
+
+        .chat-message.companion {
+            background: #d0d0d0;
+            align-self: flex-start;
+        }
+
+        .calendar-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            display: inline-block;
+            margin: 1px;
+            background: #000;
+            transition: 0.2s;
+        }
+
+        #commandBox {
+            background: #f0f0f0;
+            padding: 0.5rem 1rem;
+            border-radius: 0.75rem;
+            margin-top: 0.5rem;
+            font-size: 0.75rem;
+        }
+
+        #commandBox p {
+            margin: 2px 0;
+        }
+
+        #letterBox textarea {
+            width: 100%;
+            min-height: 100px;
+            border: 1px solid #000;
+            border-radius: 0.5rem;
+            padding: 0.5rem;
+            resize: none;
+        }
+
+        #letterBox .letter-controls {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 0.25rem;
+        }
+
+        .cursor-pointer {
+            cursor: pointer;
+        }
+
+        .stats-graph {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .stats-bar {
+            background: #e0e0e0;
+            border-radius: 999px;
+            height: 12px;
+            width: 100%;
+            overflow: hidden;
+        }
+
+        .stats-fill {
+            background: #000;
+            height: 12px;
+            width: 0%;
+            transition: width 0.5s;
+        }
+
+        @media(min-width:768px) {
+            #main-grid {
+                grid-template-columns: 2fr 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body class="p-4 md:p-8">
+
+    <div class="max-w-6xl mx-auto space-y-4 md:space-y-6">
+        <div id="main-grid" class="grid gap-4 md:gap-6">
+
+            <!-- Left Column -->
+            <div class="space-y-6">
+                <!-- Add Mission -->
+                <div class="card flex gap-2 items-center">
+                    <input id="habitInput" type="text" placeholder="Enter Mission Name"
+                        class="flex-1 rounded-lg px-4 py-3 md:py-2 border border-black focus:outline-none text-base">
+                    <button onclick="addHabit()" class="btn text-lg px-4">＋</button>
+                </div>
+                <!-- Missions List -->
+                <div id="habitList" class="space-y-4"></div>
+
+                <!-- Letter Log -->
+                <div class="card" id="letterBox">
+                    <h2 class="text-lg font-semibold mb-2">We get it bro</h2>
+                    <textarea id="letterInput" placeholder="Write your letter here..." class="text-base"></textarea>
+                    <div class="letter-controls flex-col md:flex-row gap-2">
+                        <span id="wordCount">0/50 words</span>
+                        <div>
+                            <button id="sealBtn" onclick="saveLetter()" class="btn">Seal Letter</button>
+                            <button onclick="cancelEdit()" id="cancelEditBtn" class="btn hidden"
+                                style="display:none; background:#999;">Cancel</button>
+                        </div>
+                    </div>
+                    <div class="mt-4">
+                        <h3 class="font-bold text-sm mb-2 border-b border-black pb-1">Letter Logged</h3>
+                        <div id="lettersSaved" class="space-y-2"></div>
+                    </div>
+                </div>
+
+                <!-- Dots & Dots Twin -->
+                <div class="card">
+                    <h2 class="text-xl font-semibold text-center mb-2">Dots & Dots Twin</h2>
+                    <div id="calendar" class="space-y-4"></div>
+                </div>
+
+                <!-- Analytics Dashboard -->
+                <div class="card">
+                    <h2 class="text-xl font-semibold mb-2 text-center">Your Stats in Graph Lil Boi</h2>
+                    <div class="stats-graph space-y-4">
+                        <div>
+                            <p class="text-xs font-bold text-gray-500 mb-1">MISSION COMPLETION INDEX (MCI)</p>
+                            <div class="h-32 w-full"><canvas id="missionChart"></canvas></div>
+                        </div>
+                        <div>
+                            <p class="text-xs font-bold text-gray-500 mb-1">LETTER VOLUME (VOL)</p>
+                            <div class="h-32 w-full"><canvas id="letterChart"></canvas></div>
+                        </div>
+                        <div class="flex justify-between items-center mt-2">
+                            <button onclick="resetMissionStats()"
+                                class="text-xs text-[#2b0a0a] font-bold hover:underline">Reset Graph Data</button>
+                            <!-- Backup Controls -->
+                            <div class="flex gap-2">
+                                <button onclick="exportData()"
+                                    class="text-xs text-blue-600 font-bold hover:underline">Save Data</button>
+                                <input type="file" id="importFile" style="display:none" onchange="importData(this)">
+                                <button onclick="document.getElementById('importFile').click()"
+                                    class="text-xs text-blue-600 font-bold hover:underline">Load Data</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column -->
+            <div class="space-y-6">
+                <!-- Blue Creatures Profile -->
+                <!-- Blue Creatures Profile -->
+                <div class="card flex flex-col items-center gap-4">
+                    <div class="avatar"></div>
+                    <p class="text-lg font-bold">Blue Creatures</p>
+                    <p>Rank: <span id="level">1</span></p>
+                    <div class="w-32 h-2 bg-gray-300 rounded-full mt-1">
+                        <div id="xpBar" class="bar w-0"></div>
+                    </div>
+                    <p class="text-sm mt-1">Power: <span id="xp">0</span>/<span id="xpNext">100</span></p>
+
+                    <!-- Skills (Hexagon Chart) -->
+                    <div class="w-full h-64 mt-4">
+                        <canvas id="skillsChart"></canvas>
+                    </div>
+
+                    <!-- Small Reset Rank Button at bottom -->
+                    <button onclick="resetRank()"
+                        class="text-xs text-gray-400 hover:text-red-500 mt-2 underline transition">reset rank</button>
+                </div>
+
+                <!-- Quest Companion Chat -->
+                <div class="card flex flex-col">
+                    <h2 class="text-xl font-semibold mb-2 text-center">Quest Companion</h2>
+                    <div class="chat-container" id="chatBox"></div>
+                    <div class="flex gap-2 mt-2">
+                        <input id="chatInput" type="text" placeholder="Talk to your Companion..."
+                            class="flex-1 rounded-lg px-3 py-3 md:py-2 border border-black focus:outline-none text-base">
+                        <button onclick="sendMessage()" class="btn">Send</button>
+                    </div>
+                    <button onclick="resetChat()" class="btn mt-2">Reset Chat</button>
+                    <div id="commandBox">
+                        <p><strong>System Commands:</strong></p>
+                        <p>help | stats | rank | streak | plan tomorrow</p>
+                        <p>discipline check | weakest stat | optimize my grind</p>
+                        <p style="font-style:italic;">"Efficiency is required if not keep missing what u could have had.
+                            Type 'help' for full protocol."</p>
+                    </div>
+                </div>
+
+                <!-- Time Control Section (Replaces Rules) -->
+                <div class="card">
+                    <h2 class="text-xl font-semibold mb-2 text-center">Time Control</h2>
+                    <div class="flex flex-col gap-4">
+                        <!-- Stopwatch -->
+                        <div class="text-center border-b border-gray-300 pb-2">
+                            <p class="font-bold text-gray-500 text-xs tracking-wider">STOPWATCH</p>
+                            <div id="stopwatchDisplay" class="text-3xl font-mono my-2 font-bold text-gray-800">00:00:00
+                            </div>
+                            <div class="flex justify-center gap-2">
+                                <button onclick="startStopwatch()" class="btn text-xs">Start</button>
+                                <button onclick="stopStopwatch()" class="btn text-xs">Stop</button>
+                                <button onclick="resetStopwatch()" class="btn text-xs"
+                                    style="background-color: #1a0505;">Reset</button>
+                            </div>
+                        </div>
+                        <!-- Timer -->
+                        <div class="text-center">
+                            <p class="font-bold text-gray-500 text-xs tracking-wider">TIMER</p>
+                            <div id="timerDisplay" class="text-3xl font-mono my-2 font-bold text-gray-800">00:00</div>
+                            <div class="flex justify-center gap-2 mb-2">
+                                <input id="timerInput" type="number" placeholder="Min"
+                                    class="w-16 border border-black rounded px-1 text-center bg-transparent focus:outline-none text-base">
+                            </div>
+                            <div class="flex justify-center gap-2">
+                                <button onclick="startTimer()" class="btn text-xs">Start</button>
+                                <button onclick="stopTimer()" class="btn text-xs">Stop</button>
+                                <button onclick="resetTimer()" class="btn text-xs"
+                                    style="background-color: #1a0505;">Reset</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // ===================== Data =====================
+        let habits = JSON.parse(localStorage.getItem('habits')) || [];
+        let level = parseInt(localStorage.getItem('level')) || 1;
+        let xp = parseInt(localStorage.getItem('xp')) || 0;
+        let attributes = JSON.parse(localStorage.getItem('attributes')) || { strength: 0, agility: 0, focus: 0, strategy: 0, memory: 0, endurance: 0 };
+        let letters = JSON.parse(localStorage.getItem('letters')) || [];
+        // **NEW**: Mission Log for persistent stats
+        let missionLog = JSON.parse(localStorage.getItem('missionLog')) || {};
+
+        // Coach Personality State
+        let strictness = 1; // 0=Easy, 1=Normal, 2=Harsh
+
+        const xpNext = () => level * 100;
+        let lastLetterDate = localStorage.getItem('lastLetterDate') || "";
+        let charts = {};
+        let editingIndex = null;
+
+        // Migration: If missionLog is empty but we have habits, backfill it (Run once)
+        if (Object.keys(missionLog).length === 0 && habits.some(h => h.history.length > 0)) {
+            habits.forEach(h => {
+                h.history.forEach(date => {
+                    missionLog[date] = (missionLog[date] || 0) + 1;
+                });
+            });
+            localStorage.setItem('missionLog', JSON.stringify(missionLog));
+        }
+
+        // ===================== Save =====================
+        function save() {
+            localStorage.setItem('habits', JSON.stringify(habits));
+            localStorage.setItem('level', level);
+            localStorage.setItem('xp', xp);
+            localStorage.setItem('attributes', JSON.stringify(attributes));
+            localStorage.setItem('letters', JSON.stringify(letters));
+            localStorage.setItem('missionLog', JSON.stringify(missionLog)); // Save log
+        }
+
+        // ===================== Utils =====================
+        // FIXED: Use local date instead of UTC to fix timezone issues for Nepal (+5:45)
+        function today() {
+            const d = new Date();
+            const offset = d.getTimezoneOffset() * 60000;
+            const localDate = new Date(d.getTime() - offset);
+            return localDate.toISOString().split('T')[0];
+        }
+        function wordCount(text) { return text.trim().split(/\s+/).filter(Boolean).length; }
+        function notifyCompanion(msg) { addChatMessage('companion', msg); }
+
+        // ===================== Backup System =====================
+        function exportData() {
+            const data = { habits, level, xp, attributes, letters, missionLog, lastLetterDate, strictness };
+            const blob = new Blob([JSON.stringify(data)], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a'); a.href = url; a.download = `habit_rpg_backup_${today()}.json`;
+            a.click();
+            notifyCompanion("Data backed up. safe.");
+        }
+        function importData(input) {
+            const file = input.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (data.habits) {
+                        habits = data.habits; level = data.level; xp = data.xp;
+                        attributes = data.attributes; letters = data.letters;
+                        missionLog = data.missionLog; lastLetterDate = data.lastLetterDate;
+                        strictness = data.strictness || 1;
+                        save(); render(); notifyCompanion("System state restored. Welcome back.");
+                    }
+                } catch (err) { notifyCompanion("Corrupt file. Failed."); }
+            };
+            reader.readAsText(file);
+        }
+
+        function addHabit() { const text = document.getElementById('habitInput').value.trim(); if (!text) return; habits.push({ text, history: [] }); document.getElementById('habitInput').value = ''; save(); render(); }
+
+        function toggleHabit(i) {
+            const t = today();
+            const h = habits[i];
+            if (!h.history.includes(t)) {
+                h.history.push(t);
+                // Update Log (Independent Stat)
+                missionLog[t] = (missionLog[t] || 0) + 1;
+
+                gainXP(10);
+                notifyCompanion(`Mission "${h.text}" complete. It is acceptable.`);
+            } else {
+                h.history = h.history.filter(d => d !== t);
+                // Update Log
+                missionLog[t] = Math.max(0, (missionLog[t] || 0) - 1);
+
+                loseXP(10);
+                notifyCompanion(`Mission "${h.text}" undone. Disappointing.`);
+            }
+            save();
+            render();
+        }
+
+        function deleteHabit(i) {
+            // Deleting habit does NOT remove from missionLog, so stats allowed to remain high
+            habits.splice(i, 1);
+            save();
+            render();
+            notifyCompanion("Mission removed from registry.");
+        }
+
+        // ===================== XP / Rank =====================
+        function gainXP(amount) { xp += amount; while (xp >= xpNext()) { xp -= xpNext(); level++; autoIncreaseSkills(); } save(); }
+        function loseXP(amount) { xp -= amount; if (xp < 0 && level > 1) { level--; xp = xpNext() + xp; } save(); }
+
+        // ===================== Auto Skills =====================
+        function autoIncreaseSkills() { const skillKeys = Object.keys(attributes); const unlocked = []; skillKeys.forEach(k => { const rand = Math.floor(Math.random() * 2); if (rand > 0) { attributes[k] += rand; unlocked.push(k); } }); unlocked.forEach(s => notifyCompanion(`Skill unlocked: ${s.charAt(0).toUpperCase() + s.slice(1)} +${attributes[s]}`)); }
+
+        // ===================== Rank Reset =====================
+        function resetRank() { if (confirm("Reset Rank? Clears XP & skills.")) { level = 1; xp = 0; for (const k in attributes) attributes[k] = 0; save(); render(); notifyCompanion("Rank reset. Train hard!"); } }
+
+        // ===================== Render Missions =====================
+        function renderMissions() { const list = document.getElementById('habitList'); list.innerHTML = ''; habits.forEach((h, i) => { const doneToday = h.history.includes(today()); const li = document.createElement('div'); li.className = 'card flex justify-between items-center'; li.innerHTML = `<p>${h.text}</p><div class="flex gap-2"><button onclick="toggleHabit(${i})" class="btn ${doneToday ? 'completed' : ''}">${doneToday ? '✓' : 'Complete'}</button><button onclick="deleteHabit(${i})" class="btn">Delete</button></div>`; list.appendChild(li); }); }
+
+        // ===================== Render Stats =====================
+        function renderStats() {
+            document.getElementById('level').textContent = level;
+            document.getElementById('xp').textContent = xp;
+            document.getElementById('xpNext').textContent = xpNext();
+            document.getElementById('xpBar').style.width = `${(xp / xpNext()) * 100}%`;
+            updateCharts();
+        }
+
+        // ===================== Dots & Dots Twin =====================
+        function renderCalendar() {
+            const calendar = document.getElementById('calendar'); calendar.innerHTML = '';
+            const year = 2026;
+            const seasons = { Winter: [11, 0, 1], Spring: [2, 3, 4], Summer: [5, 6, 7], Autumn: [8, 9, 10] };
+            const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            for (const [season, months] of Object.entries(seasons)) {
+                const seasonDiv = document.createElement('div'); seasonDiv.className = 'space-y-2';
+                seasonDiv.innerHTML = `<p class="font-semibold">${season}</p>`;
+                const monthsDiv = document.createElement('div'); monthsDiv.className = 'flex flex-wrap gap-2';
+                months.forEach(mi => {
+                    const monthDiv = document.createElement('div'); monthDiv.className = 'p-1 border rounded-lg flex flex-col items-center text-xs';
+                    monthDiv.innerHTML = `<p>${monthNames[mi]}</p>`;
+                    let dots = '';
+                    for (let d = 1; d <= 31; d++) {
+                        const date = `${year}-${String(mi + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                        const count = habits.filter(h => h.history.includes(date)).length;
+                        dots += `<span class="calendar-dot" style="background-color:${count > 0 ? '#000' : '#e0e0e0'}"></span>`;
+                    }
+                    monthDiv.innerHTML += `<div class="flex flex-wrap justify-center">${dots}</div>`;
+                    monthsDiv.appendChild(monthDiv);
+                });
+                seasonDiv.appendChild(monthsDiv); calendar.appendChild(seasonDiv);
+            }
+        }
+
+        // ===================== Quest Companion (INTJ Coach) =====================
+        // RESPONSE ARRAYS FOR RANDOMIZED INPUTS
+        const responses = {
+            greetings: [
+                "Oh... you again. Cute.",
+                "Sup. Try not to annoy me.",
+                "Hey. Make it quick.",
+                "Hmm. Finally showing up?",
+                "Yo. Status or wasting time?",
+                "Hi. I’m judging.",
+                "Hello, tiny disaster.",
+                "Well… look who’s here.",
+                "Hey. Don’t mess this up.",
+                "Sup. I’m listening. Barely."
+            ],
+            goodbye: [
+                "Finally. Peace at last.",
+                "Bye. Don’t screw up while I’m gone.",
+                "Later, tiny human.",
+                "Peace. Go try not to fail.",
+                "Finally leaving? About time.",
+                "See ya… or not, your choice.",
+                "Adios. Don’t embarrass yourself.",
+                "Bye. I’ll be judging anyway.",
+                "Later. Don’t waste time.",
+                "Finally. Don’t die out there."
+            ],
+            affirmative: [
+                "Yeah… whatever.",
+                "Mmhm. Do it, or don’t.",
+                "K. Not impressed.",
+                "Sure. Try not to mess up.",
+                "Fine. But I’m watching.",
+                "Yep. That’s all?",
+                "K. Weak, but accepted.",
+                "Yeah. Cute effort.",
+                "Sure. Keep up, or fail.",
+                "Mm. Could be worse."
+            ],
+            negative: [
+                "Nope. Obvious fail.",
+                "Nah. Try harder.",
+                "Denied. Predictable.",
+                "No. Don’t waste my time.",
+                "Nah. Cute attempt, though.",
+                "Nope. That’s weak.",
+                "Nah. Expected better.",
+                "No. Focus, genius.",
+                "Denied. Do it right next time.",
+                "No. Stop whining."
+            ],
+            inquiry: [
+                "Why? Logic, tiny human.",
+                "How? Don’t fail, simple.",
+                "Huh… yes. Or maybe not.",
+                "When? Stop wasting cycles.",
+                "What? Do, or quit.",
+                "Why? Because I said so.",
+                "How? By being competent. Shockingly.",
+                "Huh? Focus, please.",
+                "When? Yesterday was your chance.",
+                "What? Prioritize. Now."
+            ],
+            unknown: [
+                "Yeah whatever, lil princess.",
+                "Bla bla. I don’t care.",
+                "Complete your work first.",
+                "Wasting time like you waste your youth?",
+                "I ain’t hearing allat.",
+                "Cute noise. Now focus.",
+                "Stop. Or I’ll ignore you.",
+                "Annoying… but expected.",
+                "Random words ≠ results.",
+                "Talk less, do more."
+            ]
+        };
+
+        function getRandom(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+        function sendMessage() {
+            const input = document.getElementById('chatInput');
+            const text = input.value.trim();
+            const c = text.toLowerCase(); // command input
+
+            if (!text) return;
+            addChatMessage('hero', text);
+            input.value = '';
+
+            let response = "";
+
+            // --- 1. CORE SYSTEM COMMANDS ---
+            if (c === 'help') response = "Quick briefing: I track your stats, habits, and letters. Type commands if you forgot. Not that I’m surprised.";
+            else if (c === 'commands') response = "Here’s what you can do: help, explanation, reset | stats, rank, weakest stat, am I improving | streak, streak report, discipline check | plan tomorrow, optimize my grind | be harsher, go easy. Try not to mess it up.";
+            else if (c === 'explain') response = "You do Missions to earn XP, write letters to stop your brain from screaming, and I graph your life so you can’t lie to yourself. My job? Make sure you don’t fail miserably.";
+            else if (c === 'reset') response = "Careful. reset nukes habits, reset letters deletes emotional evidence. Don’t type like a maniac.";
+
+            // --- 2. STATS & PROGRESS ---
+            else if (c === 'stats' || c === 'skills') response = "Stats loaded. And yes, I see all the weak spots. You can’t hide them from me.";
+            else if (c === 'rank') response = `Rank: ${level}. XP: ${xp}/${xpNext()}. Still climbing. Don’t get cocky.`;
+            else if (c === 'weakest stat') {
+                const min = Math.min(...Object.values(attributes));
+                const weak = Object.keys(attributes).filter(k => attributes[k] === min).join(', ');
+                response = `Weakest stat: [${weak.toUpperCase()}]. Surprise, surprise. Focus here first.`;
+            }
+            else if (c === 'am i improving') response = "Comparing last week… Consistency is there. Intensity? Not so much.";
+            else if (c === 'stats trend') response = "Trend looks slightly upward. Meh, could be worse.";
+
+            // --- 3. STREAK & DISCIPLINE ---
+            else if (c === 'streak') response = "Streaks? You have zero until you prove otherwise. Math doesn’t lie.";
+            else if (c === 'discipline check') {
+                const totalMissions = habits.length * 7;
+                const done = Object.values(missionLog).slice(-7).reduce((a, b) => a + b, 0);
+                let grade = 'F'; if (done > 10) grade = 'C'; if (done > 20) grade = 'A';
+                response = `Last 7 days graded: [ ${grade} ]. Don’t ask me to sugarcoat it.`;
+            }
+            else if (c === 'streak report') response = "Patterns detected: you slack off on weekends. Shocking. Fix it.";
+            else if (c === 'review me') response = "Performance review: hesitation before starting, letters all over the place. Potential’s there… execution? Not so much.";
+
+            // --- 4. LETTER INTELLIGENCE ---
+            else if (c === 'last letter stats') response = "Last letter analyzed. Focus +1. Brain clutter down 12%. You survived, barely.";
+            else if (c === 'letter impact') response = "Letters calm your mind. Stats expose your habits. Both are mandatory, unfortunately.";
+            else if (c === 'summarize my letters') response = "Recurring theme: whining about time. Translation: procrastination.";
+            else if (c === 'what do my letters say about me') response = strictness > 1 ? "Fragile, validation-hungry, and lazy. Do the work." : "You’re introspective, prone to overthinking.";
+
+            // --- 5. PLANNING & STRATEGY ---
+            else if (c === 'plan tomorrow') response = "Tomorrow: finish the Missions you’ve been avoiding. Wake up earlier. No excuses.";
+            else if (c === 'what should i focus on') response = "Focus on the task you keep dodging. You know which one.";
+            else if (c === 'optimize my grind') response = "Efficiency mode: less phone, batch tasks, write shorter letters. Don’t overcomplicate it.";
+            else if (c === 'next rank') response = `Next rank needs ${xpNext() - xp} XP. ~3 flawless days. Are you ready to try?`;
+
+            // --- 6. ANALYTICS ---
+            else if (c === 'show progress') response = "Graphs updated. Flatline energy detected. Meh.";
+            else if (c === 'stat growth') response = "Growth isn’t linear. Neither is your effort. Adjust accordingly.";
+
+            // --- 7. PERSONALITY CONTROLS ---
+            else if (c === 'be harsher') { strictness = 2; response = "Filters off. Feelings irrelevant. Brace yourself."; }
+            else if (c === 'go easy') { strictness = 0; response = "Tone softened. Don’t get lazy."; }
+            else if (c === 'talk less') { strictness = 3; response = "Fine. I’ll shut up… mostly."; }
+            else if (c === 'talk more') { strictness = 1; response = "Verbose mode engaged. Enjoy my commentary."; }
+            else if (c === 'roast me') response = strictness > 1 ? "You’re a masterpiece of wasted potential. Do better." : "Your consistency graph looks like a confused sloth. Cute.";
+            else if (c === 'motivate me') response = "Motivation is overrated. Action is mandatory. Choose wisely.";
+            else if (c === 'be honest') response = "Honestly? You’re mediocre right now. That’s on you.";
+
+            // --- 8. INFORMAL / CASUAL INPUTS (Randomized) ---
+            else if (c.match(/\b(hi|hello|hey|yo)\b/)) response = getRandom(responses.greetings);
+            else if (c.match(/\b(bye|later|see ya|adios)\b/)) response = getRandom(responses.goodbye);
+            else if (c.match(/\b(ok|okay|yeah|yea|sure|fine)\b/)) response = getRandom(responses.affirmative);
+            else if (c.match(/\b(no|nah|nope|denied)\b/)) response = getRandom(responses.negative);
+            else if (c.match(/\b(why|how|huh|when|what)\b/)) response = getRandom(responses.inquiry);
+
+            // --- FALLBACK ---
+            else {
+                response = getRandom(responses.unknown);
+            }
+
+            addChatMessage('companion', response);
+        }
+        function addChatMessage(type, msg) { const box = document.getElementById('chatBox'); const div = document.createElement('div'); div.className = 'chat-message ' + type; div.textContent = msg; box.appendChild(div); box.scrollTop = box.scrollHeight; }
+        function resetChat() { document.getElementById('chatBox').innerHTML = ''; notifyCompanion("Chat history cleared."); }
+
+        // ===================== Letters =====================
+        // ===================== Letters =====================
+        function updateWordCount() { const text = document.getElementById('letterInput').value; const maxWords = level * 50; const count = wordCount(text); document.getElementById('wordCount').textContent = `${count}/${maxWords} words`; if (count > maxWords) document.getElementById('letterInput').value = text.split(/\s+/).slice(0, maxWords).join(' '); }
+
+        function saveLetter() {
+            const text = document.getElementById('letterInput').value.trim();
+            if (!text) { notifyCompanion("Empty letter. Bruh."); return; }
+
+            const todayDate = today();
+
+            // Editing Mode
+            if (editingIndex !== null) {
+                letters[editingIndex].text = text;
+                letters[editingIndex].timestamp = new Date().toLocaleString();
+                letters[editingIndex].lastEdited = true;
+                notifyCompanion("Entry revised.");
+                editingIndex = null;
+                document.getElementById('sealBtn').textContent = "Seal Letter";
+                document.getElementById('cancelEditBtn').style.display = 'none';
+            }
+            // New Letter Mode (Unlimited)
+            else {
+                // Removed "Already wrote today" check - Spam enabled
+                letters.push({ text, date: todayDate, timestamp: new Date().toLocaleString() });
+
+                attributes.focus += 1; attributes.strategy += 1;
+            }
+
+            localStorage.setItem('letters', JSON.stringify(letters));
+            document.getElementById('letterInput').value = '';
+            updateWordCount();
+            save(); // Save stats
+            renderLetters();
+        }
+
+        function editLetter(index) {
+            editingIndex = index;
+            document.getElementById('letterInput').value = letters[index].text;
+            document.getElementById('sealBtn').textContent = "Update Letter";
+            document.getElementById('cancelEditBtn').style.display = 'inline-block';
+            updateWordCount();
+            document.getElementById('letterBox').scrollIntoView({ behavior: "smooth" });
+        }
+
+        function cancelEdit() {
+            editingIndex = null;
+            document.getElementById('letterInput').value = '';
+            document.getElementById('sealBtn').textContent = "Seal Letter";
+            document.getElementById('cancelEditBtn').style.display = 'none';
+            updateWordCount();
+        }
+
+        function deleteLetter(index) {
+            if (confirm("Delete this letter permanently?")) {
+                const isToday = letters[index].date === today();
+                letters.splice(index, 1);
+                if (letters.length === 0 || isToday) {
+                    // If we deleted today's letter, reset lastLetterDate so they can write a new one if they want? 
+                    // Logic: If I delete today's letter, I should be able to write again.
+                    // But `lastLetterDate` is stored separately. Let's check.
+                    if (isToday) {
+                        lastLetterDate = "";
+                        localStorage.setItem('lastLetterDate', "");
+                    }
+                }
+                save();
+                renderLetters();
+                notifyCompanion("Deleted.");
+            }
+        }
+
+        function renderLetters() {
+            const container = document.getElementById('lettersSaved');
+            container.innerHTML = '';
+            // Show newest first
+            letters.slice().reverse().forEach((l, reverseIndex) => {
+                // Calculate original index because we reversed
+                const originalIndex = letters.length - 1 - reverseIndex;
+
+                const div = document.createElement('div');
+                div.className = 'card p-3 mb-2 bg-gray-50'; // Slightly different bg for distinction
+
+                const header = document.createElement('div');
+                header.className = 'flex justify-between items-center mb-1';
+                header.innerHTML = `<div class="text-xs text-gray-500 font-mono">${l.date} <span class="opacity-50">| ${l.timestamp.split(',')[1].trim()}</span></div>`;
+
+                const actions = document.createElement('div');
+                actions.className = 'flex gap-2';
+
+                const editBtn = document.createElement('button');
+                editBtn.className = 'text-xs font-bold text-blue-600 hover:text-blue-800';
+                editBtn.textContent = 'EDIT';
+                editBtn.onclick = () => editLetter(originalIndex);
+
+                const delBtn = document.createElement('button');
+                delBtn.className = 'text-xs font-bold text-[#2b0a0a] hover:text-black';
+                delBtn.textContent = 'DEL';
+                delBtn.onclick = () => deleteLetter(originalIndex);
+
+                actions.appendChild(editBtn);
+                actions.appendChild(delBtn);
+                header.appendChild(actions);
+
+                const content = document.createElement('div');
+                content.className = 'text-sm mt-2 whitespace-pre-wrap hover:bg-gray-100 p-2 rounded transition';
+                content.style.display = 'none'; // Hidden by default
+                content.style.color = '#1f2937'; // gray-800
+                content.textContent = l.text;
+
+                // Toggle full text on click of the CARD
+                div.className += ' cursor-pointer bg-white border border-gray-200'; // Make card look clickable
+                div.onclick = function () {
+                    const isHidden = content.style.display === 'none';
+                    content.style.display = isHidden ? 'block' : 'none';
+                };
+
+                div.appendChild(header);
+                div.appendChild(content);
+                container.appendChild(div);
+            });
+        }
+
+        // ===================== Analytics Charts =====================
+        function getPastDays(days) {
+            const dates = [];
+            for (let i = days - 1; i >= 0; i--) {
+                const d = new Date(); d.setDate(d.getDate() - i);
+                dates.push(d.toISOString().split('T')[0]);
+            }
+            return dates;
+        }
+
+        function resetMissionStats() {
+            if (confirm("Reset Graph Data? This clears your consistency history for the charts. Missions remain.")) {
+                missionLog = {};
+                localStorage.setItem('missionLog', JSON.stringify(missionLog));
+                updateCharts();
+                notifyCompanion("Graph data purged.");
+            }
+        }
+
+        // ===================== Time Control (Stopwatch & Timer) =====================
+        let swInterval = null;
+        let swTime = 0; // ms
+        let timerInterval = null;
+        let timerTime = 0; // seconds
+
+        // Stopwatch
+        function updateStopwatch() {
+            const date = new Date(swTime);
+            const m = String(date.getUTCMinutes()).padStart(2, '0');
+            const s = String(date.getUTCSeconds()).padStart(2, '0');
+            const ms = String(Math.floor(date.getUTCMilliseconds() / 10)).padStart(2, '0');
+            document.getElementById('stopwatchDisplay').textContent = `${m}:${s}:${ms}`;
+        }
+        function startStopwatch() {
+            if (swInterval) return;
+            const start = Date.now() - swTime;
+            swInterval = setInterval(() => { swTime = Date.now() - start; updateStopwatch(); }, 50);
+        }
+        function stopStopwatch() { clearInterval(swInterval); swInterval = null; }
+        function resetStopwatch() { stopStopwatch(); swTime = 0; updateStopwatch(); }
+
+        // Timer
+        function updateTimer() {
+            const m = String(Math.floor(timerTime / 60)).padStart(2, '0');
+            const s = String(timerTime % 60).padStart(2, '0');
+            document.getElementById('timerDisplay').textContent = `${m}:${s}`;
+        }
+        function startTimer() {
+            if (timerInterval) return;
+            // If timer at 0, try to load from input
+            if (timerTime === 0) {
+                const val = parseInt(document.getElementById('timerInput').value);
+                if (val > 0) timerTime = val * 60;
+                else return;
+            }
+            timerInterval = setInterval(() => {
+                if (timerTime > 0) {
+                    timerTime--;
+                    updateTimer();
+                } else {
+                    stopTimer();
+                    notifyCompanion("Timer complete. Back to work.");
+                    alert("Time's up!");
+                }
+            }, 1000);
+        }
+        function stopTimer() { clearInterval(timerInterval); timerInterval = null; }
+        function resetTimer() { stopTimer(); timerTime = 0; updateTimer(); }
+
+        function updateCharts() {
+            const ctxM = document.getElementById('missionChart').getContext('2d');
+            const ctxL = document.getElementById('letterChart').getContext('2d');
+            const ctxS = document.getElementById('skillsChart').getContext('2d'); // Radar Chart
+
+            const days = 7;
+            const labels = getPastDays(days).map(d => d.slice(5)); // MM-DD
+            const dates = getPastDays(days);
+
+            // Mission Data (Load from missionLog, not habits)
+            const missionData = dates.map(date => missionLog[date] || 0);
+
+            // Letter Data
+            const letterData = dates.map(date => letters.filter(l => l.date === date).length);
+
+            const commonOptions = {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false }, tooltip: { enabled: true } },
+                scales: {
+                    x: { display: false }, // Hide X axis completely
+                    y: { display: false }  // Hide Y axis completely for pure clean lines
+                },
+                elements: {
+                    line: { tension: 0.4, borderWidth: 2 },
+                    point: { radius: 0, hitRadius: 20, hoverRadius: 5 } // Hide points until hover
+                }
+            };
+
+            if (charts.mission) charts.mission.destroy();
+            charts.mission = new Chart(ctxM, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Missions',
+                        data: missionData,
+                        borderColor: '#000',
+                        backgroundColor: 'rgba(0,0,0,0.1)',
+                        fill: true,
+                        borderWidth: 2
+                    }]
+                },
+                options: commonOptions
+            });
+
+            if (charts.letter) charts.letter.destroy();
+            charts.letter = new Chart(ctxL, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Letters',
+                        data: letterData,
+                        borderColor: '#4caf50',
+                        backgroundColor: 'rgba(76, 175, 80, 0.1)',
+                        fill: true,
+                        borderWidth: 2
+                    }]
+                },
+                options: commonOptions
+            });
+
+            // Radar Chart for Skills
+            if (charts.skills) charts.skills.destroy();
+            charts.skills = new Chart(ctxS, {
+                type: 'radar',
+                data: {
+                    labels: ['Strength', 'Agility', 'Focus', 'Strategy', 'Memory', 'Endurance'],
+                    datasets: [{
+                        label: 'Stats',
+                        data: [
+                            attributes.strength,
+                            attributes.agility,
+                            attributes.focus,
+                            attributes.strategy,
+                            attributes.memory,
+                            attributes.endurance
+                        ],
+                        backgroundColor: 'rgba(0, 0, 0, 0.2)',
+                        borderColor: '#000',
+                        borderWidth: 2,
+                        pointBackgroundColor: '#000'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        r: {
+                            angleLines: { color: '#ccc' },
+                            grid: { color: '#eee' },
+                            suggestedMin: 0,
+                            suggestedMax: 10, // Gives it shape even with low stats
+                            pointLabels: { font: { size: 11, weight: 'bold' } }
+                        }
+                    }
+                }
+            });
+        }
+
+        // ===================== Render All =====================
+        function render() { renderMissions(); renderStats(); renderCalendar(); renderLetters(); }
+        render();
+    </script>
+
+</body>
+
+</html>
